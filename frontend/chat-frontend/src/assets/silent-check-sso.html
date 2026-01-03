@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Silent Check SSO</title>
+</head>
+<body>
+<script>
+  console.log('Silent check SSO iframe loaded');
+  parent.postMessage(location.href, location.origin);
+</script>
+</body>
+</html>

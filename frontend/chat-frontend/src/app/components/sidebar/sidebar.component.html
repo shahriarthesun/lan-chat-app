@@ -1,0 +1,143 @@
+<aside class="sidebar" aria-label="Conversations">
+  <header class="top">
+    <div class="brand">
+      <app-logo [size]="32" />
+      <h1>Chats</h1>
+    </div>
+    <span class="presence-chip" [attr.title]="onlineCount() + ' people online'">
+      <i></i>{{ onlineCount() }} online
+    </span>
+  </header>
+
+  <div class="search-wrap">
+    <label class="field search">
+      <app-icon name="search" [size]="17" />
+      <input
+        #search
+        type="search"
+        placeholder="Search people"
+        aria-label="Search people"
+        autocomplete="off"
+        [value]="query()"
+        (input)="query.set(search.value)"
+        (keydown)="onSearchKey($event)" />
+      @if (query()) {
+        <button class="icon-btn icon-btn-sm clear" (click)="query.set(''); search.focus()" aria-label="Clear search"
+          animate.enter="anim-fade-in" animate.leave="anim-fade-out">
+          <app-icon name="x" [size]="15" />
+        </button>
+      } @else {
+        <kbd class="kbd">/</kbd>
+      }
+    </label>
+
+    <div class="filters" role="tablist" aria-label="Filter conversations">
+      <button role="tab" [attr.aria-selected]="filter() === 'all'" [class.on]="filter() === 'all'" (click)="filter.set('all')">All</button>
+      <button role="tab" [attr.aria-selected]="filter() === 'online'" [class.on]="filter() === 'online'" (click)="filter.set('online')">
+        Online <span class="count">{{ onlineCount() }}</span>
+      </button>
+      <button role="tab" [attr.aria-selected]="filter() === 'unread'" [class.on]="filter() === 'unread'" (click)="filter.set('unread')">
+        Unread
+        @if (unreadCount()) { <span class="count accent">{{ unreadCount() }}</span> }
+      </button>
+      <span class="filter-thumb" [attr.data-pos]="filter()" aria-hidden="true"></span>
+    </div>
+  </div>
+
+  <nav class="list">
+    @if (!loaded()) {
+      @for (s of skeletons; track s) {
+        <div class="row skeleton-row" [style.--i]="s">
+          <span class="skeleton sk-avatar"></span>
+          <span class="sk-lines">
+            <span class="skeleton sk-line" style="width: 46%"></span>
+            <span class="skeleton sk-line" style="width: 78%"></span>
+          </span>
+        </div>
+      }
+    } @else if (filtered().length === 0) {
+      <div class="empty" animate.enter="anim-fade-in">
+        @if (query()) {
+          <span class="empty-icon"><app-icon name="search" [size]="22" /></span>
+          <b>No matches for “{{ query() }}”</b>
+          <p>Check the spelling or try another name.</p>
+        } @else if (filter() !== 'all') {
+          <span class="empty-icon"><app-icon [name]="filter() === 'online' ? 'wifi' : 'checkCircle'" [size]="22" /></span>
+          <b>{{ filter() === 'online' ? 'Nobody else is online' : "You're all caught up" }}</b>
+          <p>{{ filter() === 'online' ? 'People appear here as soon as they sign in.' : 'New messages will show up here.' }}</p>
+        } @else {
+          <span class="empty-icon"><app-icon name="users" [size]="22" /></span>
+          <b>No one else is here yet</b>
+          <p>When teammates on your network sign in, they'll appear in this list.</p>
+        }
+      </div>
+    } @else {
+      @if (recent().length) {
+        <div class="section-label eyebrow">Recent</div>
+        @for (c of recent(); track c.username) {
+          <ng-container *ngTemplateOutlet="row; context: { $implicit: c }" />
+        }
+      }
+      @if (people().length) {
+        <div class="section-label eyebrow">{{ recent().length ? 'People' : 'Everyone' }}</div>
+        @for (c of people(); track c.username) {
+          <ng-container *ngTemplateOutlet="row; context: { $implicit: c }" />
+        }
+      }
+    }
+  </nav>
+
+  <ng-template #row let-c>
+    <button
+      class="row"
+      [class.active]="c.username === selected()"
+      [class.unread]="c.unread > 0"
+      [attr.aria-current]="c.username === selected() ? 'true' : null"
+      (click)="select.emit(c.username)"
+      animate.enter="row-in">
+      <app-avatar [name]="c.username" [size]="44" [presence]="c.online" />
+      <span class="row-main">
+        <span class="row-top">
+          <span class="name">{{ c.username }}</span>
+          <span class="time">{{ time(c) }}</span>
+        </span>
+        <span class="row-bottom">
+          @if (c.typing) {
+            <span class="preview typing">
+              <span class="dots"><i></i><i></i><i></i></span> typing…
+            </span>
+          } @else {
+            <span class="preview">
+              @if (previewIcon(c); as icon) { <app-icon [name]="icon" [size]="14" /> }
+              <span class="preview-text">{{ preview(c) }}</span>
+            </span>
+          }
+          @if (c.unread > 0) {
+            <span class="badge" animate.enter="anim-pop-in" animate.leave="anim-pop-out">{{ c.unread > 99 ? '99+' : c.unread }}</span>
+          }
+        </span>
+      </span>
+    </button>
+  </ng-template>
+
+  <footer class="me">
+    <app-avatar [name]="me()" [size]="38" [presence]="connection() === 'connected'" />
+    <div class="me-info">
+      <b>{{ me() }}</b>
+      <span class="me-status" [attr.data-state]="connection()">{{ statusLabel() }}</span>
+    </div>
+    <button class="icon-btn" (click)="toggleTheme.emit()" [attr.data-tip]="theme() === 'dark' ? 'Light mode' : 'Dark mode'" data-tip-pos="top"
+      [attr.aria-label]="theme() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'">
+      <span class="theme-swap" [class.dark]="theme() === 'dark'">
+        <app-icon name="sun" [size]="19" class="sun" />
+        <app-icon name="moon" [size]="18" class="moon" />
+      </span>
+    </button>
+    <button class="icon-btn" (click)="openSettings.emit()" data-tip="Settings" data-tip-pos="top" aria-label="Settings">
+      <app-icon name="settings" [size]="19" />
+    </button>
+    <button class="icon-btn" (click)="logout.emit()" data-tip="Sign out" data-tip-pos="top" aria-label="Sign out">
+      <app-icon name="logout" [size]="18" />
+    </button>
+  </footer>
+</aside>

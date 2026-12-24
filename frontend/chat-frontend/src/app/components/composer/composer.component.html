@@ -1,0 +1,101 @@
+<div class="composer" #root>
+  @if (uploads().length) {
+    <div class="tray" animate.enter="tray-in" animate.leave="tray-out" aria-label="Attachments">
+      @for (u of uploads(); track u.id) {
+        <div class="att" [attr.data-status]="u.status" animate.enter="att-in" animate.leave="att-out"
+          [attr.title]="u.file.name">
+          <div class="att-thumb" [style.--hue]="meta(u).hue">
+            @if (u.previewUrl) {
+              <img [src]="u.previewUrl" [alt]="u.file.name" />
+            } @else {
+              <app-icon [name]="meta(u).icon" [size]="20" />
+              <small>{{ ext(u) }}</small>
+            }
+
+            @if (u.status === 'uploading' || u.status === 'done') {
+              <div class="att-progress" [class.done]="u.status === 'done'">
+                <svg viewBox="0 0 36 36" aria-hidden="true">
+                  <circle class="track" cx="18" cy="18" r="15" />
+                  <circle class="bar" cx="18" cy="18" r="15"
+                    [attr.stroke-dasharray]="circumference" [attr.stroke-dashoffset]="ring(u)" />
+                </svg>
+                @if (u.status === 'done') {
+                  <app-icon name="check" [size]="16" [stroke]="2.6" class="att-check" />
+                } @else {
+                  <span class="pct">{{ (u.progress * 100).toFixed(0) }}</span>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="att-meta">
+            <b>{{ u.file.name }}</b>
+            <small>
+              @switch (u.status) {
+                @case ('uploading') { Uploading · {{ size(u) }} }
+                @case ('done') { Sent }
+                @case ('error') { <span class="err">{{ u.error || 'Upload failed' }}</span> }
+                @default { {{ size(u) }} · {{ meta(u).label }} }
+              }
+            </small>
+          </div>
+
+          @if (u.status === 'error') {
+            <button class="icon-btn icon-btn-sm" (click)="retryUpload.emit(u.id)" aria-label="Retry upload" data-tip="Retry" data-tip-pos="top">
+              <app-icon name="upload" [size]="15" />
+            </button>
+          }
+          @if (u.status !== 'done') {
+            <button class="icon-btn icon-btn-sm att-remove" (click)="removeUpload.emit(u.id)"
+              [attr.aria-label]="u.status === 'uploading' ? 'Cancel upload' : 'Remove attachment'"
+              [attr.data-tip]="u.status === 'uploading' ? 'Cancel' : 'Remove'" data-tip-pos="top">
+              <app-icon name="x" [size]="15" />
+            </button>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  <div class="bar-row">
+    <div class="input-shell" [class.disconnected]="!connected()">
+      <button class="icon-btn" (click)="openFilePicker()" aria-label="Attach files" data-tip="Attach files" data-tip-pos="top">
+        <app-icon name="paperclip" [size]="20" />
+      </button>
+      <input #fileInput type="file" multiple hidden [accept]="accept" (change)="onFilesPicked(fileInput)" />
+
+      <textarea
+        #input
+        rows="1"
+        [value]="text()"
+        [placeholder]="placeholder()"
+        [attr.aria-label]="'Message ' + peer()"
+        (input)="onInput(input.value)"
+        (keydown)="onKeydown($event)"
+        (paste)="onPaste($event)"
+        (blur)="draftChange.emit(text())"></textarea>
+
+      <div class="emoji-anchor">
+        <button class="icon-btn" [class.is-active]="emojiOpen()" (click)="emojiOpen.set(!emojiOpen())"
+          aria-label="Emoji" [attr.aria-expanded]="emojiOpen()" data-tip="Emoji" data-tip-pos="top">
+          <app-icon name="smile" [size]="20" />
+        </button>
+        @if (emojiOpen()) {
+          <app-emoji-picker class="emoji-pop" (pick)="insertEmoji($event)" animate.enter="pop-in" animate.leave="pop-out" />
+        }
+      </div>
+    </div>
+
+    <button class="send" [class.ready]="canSend()" [disabled]="!canSend()" (click)="send()" aria-label="Send">
+      <app-icon name="send" [size]="20" [stroke]="2" />
+    </button>
+  </div>
+
+  <div class="hint" aria-hidden="true">
+    @if (enterToSend()) {
+      <span><kbd>Enter</kbd> to send · <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line · paste or drop files to attach</span>
+    } @else {
+      <span><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to send · paste or drop files to attach</span>
+    }
+  </div>
+</div>

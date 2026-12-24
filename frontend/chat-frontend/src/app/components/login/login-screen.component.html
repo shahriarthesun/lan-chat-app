@@ -1,0 +1,80 @@
+<main class="login">
+  <div class="glow" aria-hidden="true"></div>
+
+  <section class="hero">
+    <div class="brand">
+      <app-logo [size]="40" />
+      <span class="brand-name">Chat Mate</span>
+    </div>
+
+    <h1 class="headline">Conversations that stay <span>on your network.</span></h1>
+    <p class="lede">
+      A fast, private messenger for your local network — chat in real time and share files
+      with everyone on your LAN.
+    </p>
+
+    <!-- Decorative product preview -->
+    <div class="preview" aria-hidden="true">
+      <div class="preview-head">
+        <span class="p-avatar" style="--h: 268">AL</span>
+        <div>
+          <div class="p-name">Alex</div>
+          <div class="p-status"><i></i>Online</div>
+        </div>
+      </div>
+      <div class="preview-body">
+        <div class="p-bubble in" style="--d: 0.25s">Did the build finish on your machine?</div>
+        <div class="p-bubble out" style="--d: 0.9s">Yes — sending you the report now</div>
+        <div class="p-file out" style="--d: 1.5s">
+          <span class="p-file-icon"><app-icon name="fileText" [size]="18" /></span>
+          <span class="p-file-meta"><b>build-report.pdf</b><small>248 KB · PDF</small></span>
+        </div>
+        <div class="p-bubble in" style="--d: 2.2s">Perfect, thanks! 🙌</div>
+        <div class="p-typing" style="--d: 2.8s"><span></span><span></span><span></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="card">
+      <div class="card-brand">
+        <app-logo [size]="48" />
+      </div>
+      <h2 class="card-title">Welcome back</h2>
+      <p class="card-sub">Sign in to pick up where you left off.</p>
+
+      <div class="actions">
+        <button class="btn btn-primary btn-lg btn-block" (click)="go('login')" [disabled]="redirecting() !== null">
+          @if (redirecting() === 'login') {
+            <span class="spinner"></span> Redirecting…
+          } @else {
+            Sign in <app-icon name="arrowDown" [size]="18" class="arrow" />
+          }
+        </button>
+        <button class="btn btn-lg btn-block secondary" (click)="go('register')" [disabled]="redirecting() !== null">
+          @if (redirecting() === 'register') {
+            <span class="spinner dark"></span> Redirecting…
+          } @else {
+            <app-icon name="userPlus" [size]="18" /> Create an account
+          }
+        </button>
+      </div>
+
+      <div class="divider"><span>What you get</span></div>
+
+      <ul class="features">
+        @for (f of features; track f.title; let i = $index) {
+          <li class="feature" [style.--i]="i">
+            <span class="feature-icon"><app-icon [name]="f.icon" [size]="18" /></span>
+            <span>
+              <b>{{ f.title }}</b>
+              <small>{{ f.text }}</small>
+            </span>
+          </li>
+        }
+      </ul>
+
+      <p class="secured"><app-icon name="lock" [size]="13" /> Secured by Keycloak single sign-on</p>
+    </div>
+  </section>
+</main>

@@ -1,0 +1,86 @@
+@let c = conversation();
+<aside class="panel" aria-label="Conversation details">
+  <header class="panel-head">
+    <h2>Details</h2>
+    <button class="icon-btn" (click)="close.emit()" aria-label="Close details" data-tip="Close" data-tip-pos="end">
+      <app-icon name="x" [size]="19" />
+    </button>
+  </header>
+
+  <div class="scroll">
+    <section class="profile">
+      <app-avatar [name]="c.username" [size]="96" [presence]="c.online" />
+      <h3>{{ c.username }}</h3>
+      <span class="status" [class.online]="c.online">
+        <i></i>{{ c.typing ? 'Typing…' : c.online ? 'Active now' : 'Offline' }}
+      </span>
+    </section>
+
+    <section class="stats">
+      <div><b>{{ messages().length }}</b><span>Messages</span></div>
+      <div><b>{{ media().length + docs().length }}</b><span>Files · {{ totalSize() }}</span></div>
+      <div><b>{{ since() }}</b><span>Since</span></div>
+    </section>
+
+    <section class="shared">
+      <div class="tabs" role="tablist">
+        <button role="tab" [class.on]="tab() === 'media'" [attr.aria-selected]="tab() === 'media'" (click)="tab.set('media')">
+          Media <span>{{ media().length }}</span>
+        </button>
+        <button role="tab" [class.on]="tab() === 'files'" [attr.aria-selected]="tab() === 'files'" (click)="tab.set('files')">
+          Files <span>{{ docs().length }}</span>
+        </button>
+        <span class="thumb" [class.right]="tab() === 'files'" aria-hidden="true"></span>
+      </div>
+
+      @if (tab() === 'media') {
+        @if (media().length) {
+          <div class="grid" animate.enter="anim-fade-in">
+            @for (m of media(); track m.id ?? $index; let i = $index) {
+              <button class="tile" [style.--i]="i" (click)="open.emit(m)" [attr.aria-label]="'Open ' + m.fileName" [title]="m.fileName">
+                @if (kindOf(m) === 'image') {
+                  <img [src]="fileUrlOf()(m)" [alt]="m.fileName" loading="lazy" />
+                } @else {
+                  <video [src]="fileUrlOf()(m) + '#t=0.1'" preload="metadata" muted></video>
+                  <span class="vid"><app-icon name="video" [size]="14" /></span>
+                }
+              </button>
+            }
+          </div>
+        } @else {
+          <div class="empty" animate.enter="anim-fade-in">
+            <app-icon name="image" [size]="22" />
+            <p>Photos and videos you share with {{ c.username }} will appear here.</p>
+          </div>
+        }
+      } @else {
+        @if (docs().length) {
+          <ul class="docs" animate.enter="anim-fade-in">
+            @for (m of docs(); track m.id ?? $index) {
+              <li class="doc">
+                <button class="doc-main" (click)="open.emit(m)" [title]="m.fileName">
+                  <span class="doc-tile" [style.--hue]="metaOf(m).hue">
+                    <app-icon [name]="metaOf(m).icon" [size]="17" />
+                    <small>{{ extOf(m) }}</small>
+                  </span>
+                  <span class="doc-meta">
+                    <b>{{ m.fileName }}</b>
+                    <small>{{ sizeOf(m) }} · {{ dateOf(m) }}</small>
+                  </span>
+                </button>
+                <button class="icon-btn icon-btn-sm" (click)="download.emit(m)" [attr.aria-label]="'Download ' + m.fileName" data-tip="Download" data-tip-pos="end">
+                  <app-icon name="download" [size]="16" />
+                </button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="empty" animate.enter="anim-fade-in">
+            <app-icon name="fileText" [size]="22" />
+            <p>Documents, audio and archives you exchange will be listed here.</p>
+          </div>
+        }
+      }
+    </section>
+  </div>
+</aside>

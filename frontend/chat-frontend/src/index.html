@@ -2,10 +2,25 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>ChatFrontend</title>
+  <title>Chat Mate</title>
   <base href="/">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Chat Mate — real-time messaging and file sharing on your local network.">
+  <meta name="theme-color" content="#f6f8fa">
+  <meta name="color-scheme" content="light dark">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <script>
+    // Apply the saved theme before Angular boots to avoid a flash of the wrong theme.
+    (function () {
+      try {
+        var prefs = JSON.parse(localStorage.getItem('chat-mate-preferences') || '{}');
+        var theme = prefs.theme || localStorage.getItem('chat-theme') || 'system';
+        if (theme === 'system') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', theme);
+        if (prefs.reduceMotion) document.documentElement.classList.add('reduce-motion');
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body>
   <app-root></app-root>

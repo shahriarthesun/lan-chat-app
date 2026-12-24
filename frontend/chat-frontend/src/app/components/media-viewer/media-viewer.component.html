@@ -1,0 +1,108 @@
+@let m = current();
+<div class="viewer" [class.dark-stage]="kind() === 'image' || kind() === 'video'">
+  <header class="bar">
+    <div class="who">
+      <app-avatar [name]="m.sender" [size]="36" />
+      <div class="who-text">
+        <b [title]="m.fileName">{{ m.fileName }}</b>
+        <span>{{ m.sender }} · {{ when() }}</span>
+      </div>
+    </div>
+    <div class="tools">
+      @if (position()) { <span class="pos">{{ position() }}</span> }
+      @if (kind() === 'image' && !failed()) {
+        <button class="tool" (click)="toggleZoom()" [attr.aria-label]="zoomed() ? 'Zoom out' : 'Zoom in'" [attr.data-tip]="zoomed() ? 'Zoom out' : 'Zoom in'">
+          <app-icon [name]="zoomed() ? 'zoomOut' : 'zoomIn'" [size]="19" />
+        </button>
+      }
+      <button class="tool" (click)="openExternal()" aria-label="Open in new tab" data-tip="Open in new tab">
+        <app-icon name="external" [size]="18" />
+      </button>
+      <button class="tool" (click)="download.emit(m)" aria-label="Download" data-tip="Download">
+        <app-icon name="download" [size]="19" />
+      </button>
+      <button #closeBtn class="tool" (click)="close.emit()" aria-label="Close viewer" data-tip="Close (Esc)" data-tip-pos="end">
+        <app-icon name="x" [size]="20" />
+      </button>
+    </div>
+  </header>
+
+  <div class="stage" (click)="onBackdrop($event)">
+    @if (hasPrev()) {
+      <button class="nav prev" (click)="go(-1)" aria-label="Previous"><app-icon name="chevronLeft" [size]="26" /></button>
+    }
+
+    @for (key of [m.id ?? m.fileUrl]; track key) {
+      <div class="frame" [attr.data-dir]="direction()" animate.enter="frame-in">
+        @switch (kind()) {
+          @case ('image') {
+            @if (!failed()) {
+              <img
+                class="photo"
+                [class.zoomed]="zoomed()"
+                [class.ready]="loaded()"
+                [style.transform-origin]="origin()"
+                [src]="url()"
+                [alt]="m.fileName || 'Image'"
+                (load)="loaded.set(true)"
+                (error)="failed.set(true)"
+                (click)="toggleZoom($event)" />
+              @if (!loaded()) { <span class="spinner" aria-label="Loading"></span> }
+            } @else {
+              <ng-container *ngTemplateOutlet="unavailable" />
+            }
+          }
+          @case ('video') {
+            <video class="video" [src]="url()" controls autoplay playsinline></video>
+          }
+          @case ('pdf') {
+            <ng-container *ngTemplateOutlet="docFrame" />
+          }
+          @case ('text') {
+            <ng-container *ngTemplateOutlet="docFrame" />
+          }
+          @case ('audio') {
+            <div class="card">
+              <div class="disc" [style.--hue]="meta().hue"><app-icon name="music" [size]="40" /></div>
+              <b class="card-title">{{ m.fileName }}</b>
+              <span class="card-sub">{{ size() }} · {{ ext() }}</span>
+              <audio [src]="url()" controls autoplay></audio>
+            </div>
+          }
+          @default {
+            <ng-container *ngTemplateOutlet="unavailable" />
+          }
+        }
+      </div>
+    }
+
+    @if (hasNext()) {
+      <button class="nav next" (click)="go(1)" aria-label="Next"><app-icon name="chevronLeft" [size]="26" /></button>
+    }
+  </div>
+
+  <ng-template #docFrame>
+    @if (docUrl(); as src) {
+      <iframe class="doc-frame" [class.text]="kind() === 'text'" [src]="src" [title]="m.fileName"></iframe>
+    } @else if (docState() === 'error') {
+      <ng-container *ngTemplateOutlet="unavailable" />
+    } @else {
+      <span class="spinner dark" aria-label="Loading document"></span>
+    }
+  </ng-template>
+
+  <ng-template #unavailable>
+    <div class="card">
+      <div class="big-tile" [style.--hue]="meta().hue">
+        <app-icon [name]="meta().icon" [size]="38" />
+        <small>{{ ext() }}</small>
+      </div>
+      <b class="card-title">{{ m.fileName }}</b>
+      <span class="card-sub">{{ size() }} · {{ meta().label }}</span>
+      <p class="card-note">{{ failed() || docState() === 'error' ? "This file couldn't be loaded from the server." : "There's no in-app preview for this file type." }}</p>
+      <button class="btn btn-primary btn-lg" (click)="download.emit(m)">
+        <app-icon name="download" [size]="18" /> Download {{ size() }}
+      </button>
+    </div>
+  </ng-template>
+</div>

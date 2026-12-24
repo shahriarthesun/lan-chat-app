@@ -1,0 +1,73 @@
+@let it = item();
+@let m = it.msg;
+
+<div class="stack" (click)="toggleActions($event)">
+  @if (it.kind === 'image' && !imageFailed()) {
+    <!-- Image attachment -->
+    <button class="media" [class.loaded]="imageLoaded()" (click)="open.emit(m)" [attr.aria-label]="'Open image ' + m.fileName">
+      <img [src]="fileUrl()" [alt]="m.fileName || 'Image'" loading="lazy" decoding="async"
+        (load)="imageLoaded.set(true)" (error)="imageFailed.set(true)" />
+      @if (!imageLoaded()) { <span class="media-ph skeleton"></span> }
+      @if (!it.text) {
+        <span class="media-time">{{ it.time }}</span>
+      }
+    </button>
+  } @else if (it.kind === 'video') {
+    <!-- Video attachment -->
+    <button class="media video" (click)="open.emit(m)" [attr.aria-label]="'Play video ' + m.fileName">
+      <video [src]="fileUrl() + '#t=0.1'" preload="metadata" muted playsinline></video>
+      <span class="play"><svg viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10.2-6.5a1 1 0 0 0 0-1.8L9.5 4.6A1 1 0 0 0 8 5.5Z" fill="currentColor"/></svg></span>
+      <span class="media-time">{{ size() }} · {{ it.time }}</span>
+    </button>
+  } @else if (it.kind) {
+    <!-- Document / other attachment (also used when an image fails to load) -->
+    <div class="bubble file-bubble">
+      <button class="doc" (click)="open.emit(m)" [attr.aria-label]="'Preview ' + m.fileName">
+        <span class="doc-tile" [style.--hue]="meta()!.hue">
+          <app-icon [name]="imageFailed() ? 'image' : meta()!.icon" [size]="20" />
+          <small>{{ ext() }}</small>
+        </span>
+        <span class="doc-meta">
+          <b [title]="m.fileName">{{ m.fileName }}</b>
+          <small>{{ size() }} · {{ imageFailed() ? 'Preview unavailable' : meta()!.label }}</small>
+        </span>
+      </button>
+      <button class="doc-dl" (click)="download.emit(m)" [attr.aria-label]="'Download ' + m.fileName" data-tip="Download" data-tip-pos="top">
+        <app-icon name="download" [size]="18" />
+      </button>
+      @if (!it.text) {
+        <span class="meta-row"><span class="time" [title]="it.fullTime">{{ it.time }}</span></span>
+      }
+    </div>
+  }
+
+  @if (it.text) {
+    @if (it.emojiOnly) {
+      <div class="emoji" [title]="it.fullTime">{{ it.text }}<span class="emoji-time">{{ it.time }}</span></div>
+    } @else {
+      <div class="bubble text-bubble">
+        <span class="text">@for (s of it.segments; track $index) {@if (s.href) {<a [href]="s.href" target="_blank" rel="noopener noreferrer">{{ s.text }}</a>} @else if (s.mark) {<mark>{{ s.text }}</mark>} @else {<span>{{ s.text }}</span>}}</span>
+        <span class="time-spacer" aria-hidden="true"></span>
+        <span class="time" [title]="it.fullTime">{{ it.time }}</span>
+      </div>
+    }
+  }
+</div>
+
+<div class="actions" role="toolbar" aria-label="Message actions">
+  @if (it.text && !it.emojiOnly) {
+    <button class="icon-btn icon-btn-sm" (click)="copy.emit(it.text); actionsOpen.set(false)" data-tip="Copy" data-tip-pos="top" aria-label="Copy text">
+      <app-icon name="copy" [size]="15" />
+    </button>
+  }
+  @if (it.kind) {
+    <button class="icon-btn icon-btn-sm" (click)="download.emit(m); actionsOpen.set(false)" data-tip="Download" data-tip-pos="top" aria-label="Download file">
+      <app-icon name="download" [size]="15" />
+    </button>
+  }
+  @if (canDelete()) {
+    <button class="icon-btn icon-btn-sm danger" (click)="remove.emit(m); actionsOpen.set(false)" data-tip="Delete" data-tip-pos="top" aria-label="Delete message">
+      <app-icon name="trash" [size]="15" />
+    </button>
+  }
+</div>

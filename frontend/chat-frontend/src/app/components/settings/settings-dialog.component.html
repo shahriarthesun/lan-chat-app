@@ -1,0 +1,86 @@
+<div class="scrim" (click)="close.emit()" animate.enter="anim-fade-in" animate.leave="anim-fade-out"></div>
+
+<section #dialog class="dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title" tabindex="-1"
+  animate.enter="dialog-in" animate.leave="dialog-out">
+  <header class="head">
+    <h2 id="settings-title">Settings</h2>
+    <button class="icon-btn" (click)="close.emit()" aria-label="Close settings"><app-icon name="x" [size]="19" /></button>
+  </header>
+
+  <div class="body">
+    <!-- Account -->
+    <div class="account">
+      <app-avatar [name]="me()" [size]="52" [presence]="true" />
+      <div class="account-text">
+        <b>{{ me() }}</b>
+        <span>Signed in with Keycloak</span>
+      </div>
+      <button class="btn btn-ghost signout" (click)="logout.emit()">
+        <app-icon name="logout" [size]="16" /> Sign out
+      </button>
+    </div>
+
+    <!-- Appearance -->
+    <h3 class="eyebrow">Appearance</h3>
+    <div class="themes" role="radiogroup" aria-label="Theme">
+      @for (t of themes; track t.value) {
+        <button class="theme" role="radio" [attr.aria-checked]="prefs.theme() === t.value" [class.on]="prefs.theme() === t.value"
+          (click)="prefs.setTheme(t.value)">
+          <span class="swatch" [attr.data-t]="t.value">
+            <span class="sw-side"></span>
+            <span class="sw-main">
+              <i class="sw-in"></i>
+              <i class="sw-out"></i>
+            </span>
+          </span>
+          <span class="theme-label"><app-icon [name]="t.icon" [size]="14" /> {{ t.label }}</span>
+        </button>
+      }
+    </div>
+
+    <!-- Preferences -->
+    <h3 class="eyebrow">Chat</h3>
+    <div class="group">
+      <button class="row" role="switch" [attr.aria-checked]="prefs.enterToSend()" (click)="prefs.setEnterToSend(!prefs.enterToSend())">
+        <span class="row-icon"><app-icon name="keyboard" [size]="18" /></span>
+        <span class="row-text">
+          <b>Press Enter to send</b>
+          <small>{{ prefs.enterToSend() ? 'Shift + Enter adds a new line' : 'Use Ctrl + Enter to send' }}</small>
+        </span>
+        <span class="switch" [attr.aria-checked]="prefs.enterToSend()"></span>
+      </button>
+
+      <button class="row" role="switch" [attr.aria-checked]="prefs.notifications()" (click)="toggleNotifications()" [disabled]="requesting()">
+        <span class="row-icon"><app-icon name="bell" [size]="18" /></span>
+        <span class="row-text">
+          <b>Desktop notifications</b>
+          <small>
+            @if (prefs.notificationsBlocked) { Blocked in browser settings }
+            @else { Alerts for new messages while the app is in the background }
+          </small>
+        </span>
+        <span class="switch" [attr.aria-checked]="prefs.notifications()"></span>
+      </button>
+    </div>
+
+    <h3 class="eyebrow">Accessibility</h3>
+    <div class="group">
+      <button class="row" role="switch" [attr.aria-checked]="prefs.reduceMotion()" (click)="prefs.setReduceMotion(!prefs.reduceMotion())">
+        <span class="row-icon"><app-icon name="sparkle" [size]="18" /></span>
+        <span class="row-text">
+          <b>Reduce motion</b>
+          <small>Minimise animations. Your system setting is always respected.</small>
+        </span>
+        <span class="switch" [attr.aria-checked]="prefs.reduceMotion()"></span>
+      </button>
+    </div>
+
+    <h3 class="eyebrow">About</h3>
+    <div class="about">
+      <div><span>App</span><b>Chat Mate · LAN messenger</b></div>
+      <div><span>Connected from</span><b>{{ server }}</b></div>
+      <div><span>File limit</span><b>10 MB per file</b></div>
+      <div><span>Shortcuts</span><b><kbd>/</kbd> search · <kbd>Esc</kbd> close</b></div>
+    </div>
+  </div>
+</section>

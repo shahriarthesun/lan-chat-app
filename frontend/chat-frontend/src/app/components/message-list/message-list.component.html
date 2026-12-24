@@ -1,0 +1,87 @@
+<div class="scroller" #scroller (scroll)="onScroll()" role="log" aria-live="polite" [attr.aria-busy]="state() === 'loading'">
+  <div class="content" #content>
+    @switch (state()) {
+      @case ('loading') {
+        <div class="skeletons" aria-label="Loading messages">
+          @for (s of skeletons; track $index) {
+            <div class="sk-row" [class.out]="s.out" [style.--i]="$index">
+              @if (!s.out) { <span class="skeleton sk-avatar"></span> }
+              <span class="skeleton sk-bubble" [style.width.%]="s.w"></span>
+            </div>
+          }
+        </div>
+      }
+      @case ('error') {
+        <div class="state" animate.enter="anim-rise-in">
+          <span class="state-icon error"><app-icon name="alert" [size]="26" /></span>
+          <h3>Couldn't load this conversation</h3>
+          <p>The server didn't respond. Check that the backend is running and try again.</p>
+          <button class="btn btn-primary" (click)="retry.emit()">Try again</button>
+        </div>
+      }
+      @default {
+        @if (messages().length === 0 && state() === 'ready') {
+          <div class="state intro-empty" animate.enter="anim-rise-in">
+            <app-avatar [name]="peer()" [size]="76" />
+            <h3>Start a conversation with {{ peer() }}</h3>
+            <p>Messages and files you send appear here. Drop a file anywhere to share it.</p>
+            <div class="greetings">
+              @for (g of greetings; track g; let i = $index) {
+                <button class="chip" [style.--i]="i" (click)="quickSend.emit(g)">{{ g }}</button>
+              }
+            </div>
+          </div>
+        } @else {
+          <div class="intro">
+            <app-avatar [name]="peer()" [size]="56" />
+            <b>{{ peer() }}</b>
+            <span>This is the beginning of your conversation.</span>
+          </div>
+
+          @for (item of items(); track item.key) {
+            @if (item.type === 'day') {
+              <div class="day" role="separator"><span>{{ item.label }}</span></div>
+            } @else {
+              @let it = asMessage(item);
+              <div class="msg-row" [class.out]="it.out" [class.first]="it.first" [attr.data-key]="it.key"
+                [animate.enter]="live() ? (it.out ? 'msg-in-out' : 'msg-in') : ''"
+                animate.leave="msg-out">
+                @if (!it.out) {
+                  <span class="avatar-slot">
+                    @if (it.last) { <app-avatar [name]="it.msg.sender" [size]="28" /> }
+                  </span>
+                }
+                <app-message-bubble
+                  [item]="it"
+                  [fileUrl]="it.kind ? fileUrlOf()(it.msg) : ''"
+                  [current]="currentMatch() === it.key"
+                  [canDelete]="canDelete(it.msg)"
+                  (open)="open.emit($event)"
+                  (download)="download.emit($event)"
+                  (remove)="remove.emit($event)"
+                  (copy)="copy.emit($event)" />
+              </div>
+            }
+          }
+        }
+
+        @if (typing()) {
+          <div class="msg-row typing-row" animate.enter="msg-in" animate.leave="anim-fade-out">
+            <span class="avatar-slot"><app-avatar [name]="peer()" [size]="28" /></span>
+            <div class="typing" [attr.aria-label]="peer() + ' is typing'">
+              <span></span><span></span><span></span>
+            </div>
+          </div>
+        }
+      }
+    }
+  </div>
+</div>
+
+@if (showJump() || unseen() > 0) {
+  <button class="jump" (click)="jumpToLatest()" animate.enter="anim-pop-in" animate.leave="anim-pop-out"
+    [attr.aria-label]="unseen() ? unseen() + ' new messages, jump to latest' : 'Jump to latest'">
+    <app-icon name="arrowDown" [size]="18" />
+    @if (unseen() > 0) { <span class="jump-badge">{{ unseen() }}</span> }
+  </button>
+}

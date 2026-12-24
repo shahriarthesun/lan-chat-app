@@ -1,0 +1,413 @@
+:host {
+  --r: var(--radius-bubble);
+  --r-tight: 6px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: min(78%, 620px);
+  margin-top: 2px;
+  align-self: flex-start;
+}
+
+:host(.out) {
+  flex-direction: row-reverse;
+  align-self: flex-end;
+}
+
+:host(.first) {
+  margin-top: var(--space-3);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  align-items: flex-start;
+}
+
+:host(.out) .stack {
+  align-items: flex-end;
+}
+
+/* ---------- Bubbles ---------- */
+.bubble {
+  position: relative;
+  max-width: 100%;
+  padding: 7px 12px 7px;
+  border-radius: var(--r);
+  background: var(--bubble-in-bg);
+  color: var(--bubble-in-text);
+  border: 1px solid var(--bubble-in-border);
+  box-shadow: var(--shadow-xs);
+  font-size: var(--text-md);
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+  transition: box-shadow var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out);
+}
+
+:host(.out) .bubble {
+  background: var(--bubble-out-bg);
+  color: var(--bubble-out-text);
+  border-color: transparent;
+  box-shadow: 0 1px 2px rgba(10, 80, 70, 0.18);
+}
+
+/* Group shaping: corners on the sender's side tighten between consecutive messages */
+:host(:not(.out)) .stack > :is(.bubble, .media) { border-top-left-radius: var(--r-tight); border-bottom-left-radius: var(--r-tight); }
+:host(:not(.out).first) .stack > :is(.bubble, .media):first-child { border-top-left-radius: var(--r); }
+:host(:not(.out).last) .stack > :is(.bubble, .media):last-child { border-bottom-left-radius: var(--r); }
+:host(.out) .stack > :is(.bubble, .media) { border-top-right-radius: var(--r-tight); border-bottom-right-radius: var(--r-tight); }
+:host(.out.first) .stack > :is(.bubble, .media):first-child { border-top-right-radius: var(--r); }
+:host(.out.last) .stack > :is(.bubble, .media):last-child { border-bottom-right-radius: var(--r); }
+
+.text {
+  white-space: pre-wrap;
+}
+
+.text a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+:host(:not(.out)) .text a {
+  color: var(--accent-text);
+}
+
+mark {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: #ffd84d;
+  color: #1b1500;
+}
+
+/* Inline timestamp that floats to the bottom-right without wasting a line */
+.time-spacer {
+  display: inline-block;
+  width: 46px;
+}
+
+.time {
+  position: absolute;
+  right: 10px;
+  bottom: 5px;
+  font-size: var(--text-2xs);
+  line-height: 1;
+  color: var(--bubble-in-meta);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  white-space: nowrap;
+}
+
+:host(.out) .time {
+  color: var(--bubble-out-meta);
+}
+
+/* Emoji-only messages */
+.emoji {
+  position: relative;
+  font-size: 2.6rem;
+  line-height: 1.15;
+  padding: 2px 2px 14px;
+  user-select: text;
+  animation: emoji-pop var(--dur-4) var(--ease-spring) both;
+}
+
+.emoji-time {
+  position: absolute;
+  bottom: 0;
+  right: 2px;
+  font-size: var(--text-2xs);
+  color: var(--text-tertiary);
+}
+
+@keyframes emoji-pop {
+  from { transform: scale(0.6); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+/* ---------- Images & video ---------- */
+.media {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--r);
+  background: var(--surface-3);
+  box-shadow: var(--shadow-sm);
+  line-height: 0;
+  max-width: 100%;
+  transition: transform var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
+}
+
+.media:hover {
+  box-shadow: var(--shadow-md);
+}
+
+.media:active {
+  transform: scale(0.985);
+}
+
+.media img,
+.media video {
+  display: block;
+  width: auto;
+  height: auto;
+  /* Fixed caps (not %) so the button shrink-wraps the image instead of the image's natural width */
+  max-width: min(340px, 62vw);
+  max-height: 340px;
+  min-width: 140px;
+  min-height: 100px;
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(1.02);
+  transition: opacity var(--dur-4) var(--ease-out), transform var(--dur-4) var(--ease-out);
+}
+
+.media.loaded img,
+.media video {
+  opacity: 1;
+  transform: none;
+}
+
+.media:not(.loaded) img {
+  width: 260px;
+  height: 180px;
+}
+
+.media-ph {
+  position: absolute;
+  inset: 0;
+  border-radius: 0;
+}
+
+.media-time {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 3px 7px;
+  border-radius: var(--radius-full);
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(6px);
+  color: #fff;
+  font-size: var(--text-2xs);
+  line-height: 1.2;
+}
+
+.video video {
+  width: 300px;
+  height: 190px;
+  background: #000;
+}
+
+.play {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  transition: transform var(--dur-3) var(--ease-spring), background-color var(--dur-2);
+}
+
+.play svg {
+  width: 22px;
+  height: 22px;
+  margin-left: 3px;
+}
+
+.media:hover .play {
+  transform: scale(1.08);
+  background: rgba(0, 0, 0, 0.62);
+}
+
+/* ---------- Document cards ---------- */
+.file-bubble {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 8px 8px 8px 8px;
+  min-width: 260px;
+}
+
+.file-bubble:has(.meta-row) {
+  padding-bottom: 22px;
+}
+
+.doc {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  border-radius: var(--radius-md);
+  padding: 2px;
+}
+
+.doc-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 1px;
+  width: 44px;
+  height: 50px;
+  flex: none;
+  border-radius: 10px;
+  background: hsl(var(--hue) 80% 95%);
+  color: hsl(var(--hue) 60% 40%);
+  transition: transform var(--dur-3) var(--ease-spring);
+}
+
+.doc-tile small {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+:host-context([data-theme='dark']) .doc-tile {
+  background: hsl(var(--hue) 40% 22%);
+  color: hsl(var(--hue) 80% 78%);
+}
+
+:host(.out) .doc-tile {
+  background: rgba(255, 255, 255, 0.94);
+  color: hsl(var(--hue) 60% 38%);
+}
+
+.doc:hover .doc-tile {
+  transform: translateY(-2px) rotate(-3deg);
+}
+
+.doc-meta {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.doc-meta b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.doc-meta small {
+  font-size: var(--text-xs);
+  opacity: 0.72;
+}
+
+.doc-dl {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  transition: background-color var(--dur-2), transform var(--dur-1) var(--ease-out), color var(--dur-2);
+}
+
+.doc-dl:hover {
+  background: var(--accent-soft-2);
+  color: var(--accent-text);
+}
+
+.doc-dl:active {
+  transform: scale(0.9);
+}
+
+:host(.out) .doc-dl {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+:host(.out) .doc-dl:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.meta-row .time {
+  bottom: 7px;
+}
+
+/* ---------- Hover actions ---------- */
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-md);
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.9);
+  transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out);
+}
+
+.actions:empty {
+  display: none;
+}
+
+.actions .danger:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+@media (hover: hover) {
+  :host(:hover) .actions,
+  :host(:focus-within) .actions {
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+  }
+}
+
+:host(.actions-open) .actions {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+/* ---------- Search highlight ---------- */
+:host(.current) .stack > * {
+  animation: flash 1.2s var(--ease-out);
+}
+
+@keyframes flash {
+  0%, 100% { box-shadow: var(--shadow-xs); }
+  25% { box-shadow: 0 0 0 3px #ffd84d; }
+}
+
+@media (max-width: 640px) {
+  :host {
+    max-width: 86%;
+  }
+
+  .media img,
+  .media video {
+    max-width: min(260px, 66vw);
+    max-height: 280px;
+  }
+
+  .video video {
+    width: 240px;
+    height: 160px;
+  }
+
+  .file-bubble {
+    min-width: 220px;
+  }
+}

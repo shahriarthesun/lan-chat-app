@@ -1,23 +1,26 @@
 import { TestBed } from '@angular/core/testing';
-import { App } from './app';
+import { AppComponent } from './app';
+import { KeycloakService } from './services/keycloak.service';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 
-describe('App', () => {
+describe('AppComponent', () => {
   beforeEach(async () => {
+    // Keycloak never resolves here, so the app stays on its splash screen.
+    const keycloak = jasmine.createSpyObj<KeycloakService>('KeycloakService',
+      ['init', 'isAuthenticated', 'getUsername', 'getToken', 'login', 'logout', 'register']);
+    keycloak.init.and.returnValue(new Promise<boolean>(() => {}));
+
     await TestBed.configureTestingModule({
-      imports: [App],
+      imports: [AppComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: KeycloakService, useValue: keycloak }],
     }).compileComponents();
   });
 
-  it('should create the app', () => {
-    const fixture = TestBed.createComponent(App);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
-  });
-
-  it('should render title', () => {
-    const fixture = TestBed.createComponent(App);
+  it('should create the app and show the splash while authenticating', () => {
+    const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Hello, chat-frontend');
+    expect(fixture.componentInstance).toBeTruthy();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.splash')).not.toBeNull();
   });
 });

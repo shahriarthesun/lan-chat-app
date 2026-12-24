@@ -11,6 +11,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -27,6 +28,7 @@ public class FileController {
 
     private final FileStorageService fileStorageService;
     private final ChatMessageService chatMessageService;
+    private final SimpMessagingTemplate messagingTemplate;
 
     // Upload file
     @PostMapping("/upload")
@@ -64,6 +66,9 @@ public class FileController {
 
             // Save to database
             ChatMessage savedMessage = chatMessageService.sendMessage(chatMessage);
+
+            // Deliver the file message in real time, exactly like text messages sent over STOMP
+            messagingTemplate.convertAndSend("/topic/messages", savedMessage);
 
             // Prepare response
             Map<String, Object> response = new HashMap<>();

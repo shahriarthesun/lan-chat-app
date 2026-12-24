@@ -1,7 +1,7 @@
-import { Injectable } from '@angular/core';
+import { Injectable, NgZone, signal } from '@angular/core';
 import SockJS from 'sockjs-client';
-import { Client, Message } from '@stomp/stompjs';
-import { BehaviorSubject, Subject } from 'rxjs';
+import { Client, IMessage, StompSubscription } from '@stomp/stompjs';
+import { Subject } from 'rxjs';
 import { ChatMessage } from './message';
 import { KeycloakService } from './keycloak.service';
 
@@ -15,17 +15,38 @@ export interface UserStatus {
   [username: string]: boolean;
 }
 
+export type ConnectionState = 'idle' | 'connecting' | 'connected' | 'reconnecting';
+
 @Injectable({
   providedIn: 'root'
 })
 export class WebSocketService {
   stompClient!: Client;
+
   private messagesSubject = new Subject<ChatMessage>();
   public messages$ = this.messagesSubject.asObservable();
+
   private typingSubject = new Subject<TypingEvent>();
   public typing$ = this.typingSubject.asObservable();
-  private onlineUsersUpdateSubject = new BehaviorSubject<UserStatus>({});
-  public onlineUsersUpdate$ = this.onlineUsersUpdateSubject.asObservable();
+
+  /** Full list of known (registered) users, broadcast whenever someone comes online. */
+  private userListSubject = new Subject<string[]>();
+  public userList$ = this.userListSubject.asObservable();
+
+  private userOfflineSubject = new Subject<string>();
+  public userOffline$ = this.userOfflineSubject.asObservable();
+
+  private deletedSubject = new Subject<number>();
+  public deleted$ = this.deletedSubject.asObservable();
+
+  /** Emits every time the STOMP session is (re-)established. */
+  private connectedSubject = new Subject<void>();
+  public connected$ = this.connectedSubject.asObservable();
+
+  readonly state = signal<ConnectionState>('idle');
+
+  private subscriptions: StompSubscription[] = [];
+  private hasConnectedOnce = false;
 
   private get websocketUrl(): string {
     const hostname = window.location.hostname;
@@ -36,91 +57,85 @@ export class WebSocketService {
     }
   }
 
-  constructor(private keycloakService: KeycloakService) {}
+  constructor(private keycloakService: KeycloakService, private zone: NgZone) {}
 
   connect() {
-    console.log('🔌 Connecting to WebSocket:', this.websocketUrl);
-    const socket = new SockJS(this.websocketUrl);
+    if (this.stompClient?.active) return;
+    this.state.set('connecting');
 
     this.stompClient = new Client({
       brokerURL: undefined,
-      webSocketFactory: () => socket as WebSocket,
-      reconnectDelay: 5000,
+      // A fresh SockJS socket per attempt so automatic reconnects work.
+      webSocketFactory: () => new SockJS(this.websocketUrl) as WebSocket,
+      reconnectDelay: 4000,
       connectHeaders: {
         username: this.keycloakService.getUsername() || 'unknown'
       },
-      debug: (str: string) => {
-        console.log('WebSocket debug:', str);
+      debug: () => {}
+    });
+
+    this.stompClient.onConnect = () => this.zone.run(() => {
+      this.hasConnectedOnce = true;
+      this.state.set('connected');
+      this.subscriptions.forEach(s => {
+        try { s.unsubscribe(); } catch { /* connection already gone */ }
+      });
+      this.subscriptions = [
+        this.stompClient.subscribe('/topic/messages', (msg: IMessage) =>
+          this.emit(() => this.messagesSubject.next(JSON.parse(msg.body) as ChatMessage))),
+
+        this.stompClient.subscribe('/topic/typing', (msg: IMessage) =>
+          this.emit(() => this.typingSubject.next(JSON.parse(msg.body) as TypingEvent))),
+
+        this.stompClient.subscribe('/topic/users.online', (msg: IMessage) =>
+          this.emit(() => this.userListSubject.next(JSON.parse(msg.body) as string[]))),
+
+        this.stompClient.subscribe('/topic/users.offline', (msg: IMessage) =>
+          this.emit(() => {
+            // Backend sends a raw string; tolerate both JSON-quoted and bare bodies.
+            let name: string;
+            try { name = JSON.parse(msg.body); } catch { name = msg.body; }
+            if (name) this.userOfflineSubject.next(name);
+          })),
+
+        this.stompClient.subscribe('/topic/messages.deleted', (msg: IMessage) =>
+          this.emit(() => this.deletedSubject.next(Number(JSON.parse(msg.body))))),
+      ];
+
+      this.sendUserOnline();
+      this.connectedSubject.next();
+    });
+
+    this.stompClient.onWebSocketClose = () => this.zone.run(() => {
+      if (this.stompClient?.active) {
+        this.state.set(this.hasConnectedOnce ? 'reconnecting' : 'connecting');
       }
     });
 
-    this.stompClient.onConnect = () => {
-      console.log('✅ WebSocket connected to:', this.websocketUrl);
-
-      // Subscribe to messages
-      this.stompClient.subscribe('/topic/messages', (msg: Message) => {
-        const chat: ChatMessage = JSON.parse(msg.body);
-        console.log('📨 Received message:', chat);
-        this.messagesSubject.next(chat);
-      });
-
-      // Subscribe to typing events
-      this.stompClient.subscribe('/topic/typing', (msg: Message) => {
-        const typingEvent: TypingEvent = JSON.parse(msg.body);
-        console.log('⌨️ Received typing event:', typingEvent);
-        this.typingSubject.next(typingEvent);
-      });
-
-      // Subscribe to online users updates
-      this.stompClient.subscribe('/topic/users.online', (msg: Message) => {
-        try {
-          const users: string[] = JSON.parse(msg.body);
-          console.log('👥 Received user list:', users);
-          // Convert to UserStatus format
-          const userStatus: UserStatus = {};
-          const currentUser = this.keycloakService.getUsername();
-          users.forEach(user => {
-            if (user !== currentUser) {
-              userStatus[user] = true; // All users in this list are online
-            }
-          });
-          this.onlineUsersUpdateSubject.next(userStatus);
-        } catch (error) {
-          console.error('Failed to parse user list:', error);
-        }
-      });
-
-      // Subscribe to user offline notifications
-      this.stompClient.subscribe('/topic/users.offline', (msg: Message) => {
-        try {
-          const username: string = JSON.parse(msg.body);
-          console.log('👋 User went offline:', username);
-          // Get current status from subject value
-          const currentStatus = { ...this.onlineUsersUpdateSubject.value };
-          delete currentStatus[username];
-          this.onlineUsersUpdateSubject.next(currentStatus);
-        } catch (error) {
-          console.error('Failed to handle offline notification:', error);
-        }
-      });
-
-      // Notify server that we're online
-      setTimeout(() => {
-        this.sendUserOnline();
-      }, 500);
-    };
-
     this.stompClient.onStompError = (frame) => {
-      console.error('❌ WebSocket error:', frame.headers['message']);
-      console.error('Full frame:', frame);
+      console.error('WebSocket error:', frame.headers['message']);
     };
 
     this.stompClient.activate();
   }
 
+  private emit(fn: () => void) {
+    this.zone.run(() => {
+      try {
+        fn();
+      } catch (error) {
+        console.error('Failed to handle WebSocket frame:', error);
+      }
+    });
+  }
+
+  get isConnected(): boolean {
+    return !!this.stompClient?.connected;
+  }
+
   sendUserOnline() {
     const username = this.keycloakService.getUsername();
-    if (username && this.stompClient?.active) {
+    if (username && this.stompClient?.connected) {
       this.stompClient.publish({
         destination: '/app/user.online',
         headers: { username: username }
@@ -130,7 +145,7 @@ export class WebSocketService {
 
   sendUserOffline() {
     const username = this.keycloakService.getUsername();
-    if (username && this.stompClient?.active) {
+    if (username && this.stompClient?.connected) {
       this.stompClient.publish({
         destination: '/app/user.offline',
         headers: { username: username }
@@ -138,38 +153,43 @@ export class WebSocketService {
     }
   }
 
-  sendMessage(msg: ChatMessage) {
+  /** Returns false when the message could not be handed to the socket. */
+  sendMessage(msg: ChatMessage): boolean {
+    if (!this.stompClient?.connected) {
+      console.warn('WebSocket not connected!');
+      return false;
+    }
     try {
-      if (!this.stompClient || !this.stompClient.active) {
-        console.warn('WebSocket not connected!');
-        return;
-      }
-
       this.stompClient.publish({
         destination: '/app/sendMessage',
         body: JSON.stringify(msg)
       });
-      console.log('📤 Sent message:', msg);
+      return true;
     } catch (err) {
       console.error('WebSocket send failed:', err);
+      return false;
     }
   }
 
   sendTypingEvent(typingEvent: TypingEvent) {
+    if (!this.stompClient?.connected) return;
     try {
-      if (!this.stompClient || !this.stompClient.active) {
-        console.warn('WebSocket not connected!');
-        return;
-      }
-
       this.stompClient.publish({
         destination: '/app/typing',
         body: JSON.stringify(typingEvent)
       });
-      console.log('⌨️ Sent typing event:', typingEvent);
     } catch (err) {
       console.error('WebSocket typing event failed:', err);
     }
+  }
+
+  /** Tells every client that a message was deleted (uses the existing /app/deleteMessage relay). */
+  broadcastDeleted(messageId: number) {
+    if (!this.stompClient?.connected) return;
+    this.stompClient.publish({
+      destination: '/app/deleteMessage',
+      body: JSON.stringify(messageId)
+    });
   }
 
   disconnect() {
@@ -177,5 +197,6 @@ export class WebSocketService {
     if (this.stompClient) {
       this.stompClient.deactivate();
     }
+    this.state.set('idle');
   }
 }

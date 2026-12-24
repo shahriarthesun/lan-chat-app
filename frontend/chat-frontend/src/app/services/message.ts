@@ -1,7 +1,16 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpEvent, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { KeycloakService } from './keycloak.service';
+
+export interface FileUploadResponse {
+  message: string;
+  fileUrl: string;
+  fileName: string;
+  fileSize: number;
+  fileType: string;
+  chatMessage: ChatMessage;
+}
 
 export interface ChatMessage {
   id?: number;
@@ -49,7 +58,7 @@ export class MessageService {
 
   getHistory(sender: string, receiver: string): Observable<ChatMessage[]> {
     return this.http.get<ChatMessage[]>(
-      `${this.baseUrl}/messages/history?sender=${sender}&receiver=${receiver}`,
+      `${this.baseUrl}/messages/history?sender=${encodeURIComponent(sender)}&receiver=${encodeURIComponent(receiver)}`,
       { headers: this.getAuthHeaders() }
     );
   }
@@ -63,21 +72,41 @@ export class MessageService {
   }
 
   // File upload methods
-  uploadFile(file: File, sender: string, receiver: string): Observable<any> {
+  uploadFile(file: File, sender: string, receiver: string): Observable<FileUploadResponse> {
+    return this.http.post<FileUploadResponse>(
+      `${this.baseUrl}/files/upload`,
+      this.buildUploadForm(file, sender, receiver),
+      { headers: this.getUploadHeaders() }
+    );
+  }
+
+  /** Same endpoint as uploadFile, but streams HttpEvents so the UI can show real progress. */
+  uploadFileWithProgress(file: File, sender: string, receiver: string): Observable<HttpEvent<FileUploadResponse>> {
+    return this.http.post<FileUploadResponse>(
+      `${this.baseUrl}/files/upload`,
+      this.buildUploadForm(file, sender, receiver),
+      { headers: this.getUploadHeaders(), reportProgress: true, observe: 'events' }
+    );
+  }
+
+  deleteMessage(messageId: number, username: string): Observable<unknown> {
+    return this.http.delete(
+      `${this.baseUrl}/messages/${messageId}?username=${encodeURIComponent(username)}`,
+      { headers: this.getAuthHeaders() }
+    );
+  }
+
+  private buildUploadForm(file: File, sender: string, receiver: string): FormData {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('sender', sender);
     formData.append('receiver', receiver);
+    return formData;
+  }
 
-    return this.http.post(
-      `${this.baseUrl}/files/upload`,
-      formData,
-      {
-        headers: new HttpHeaders({
-          'Authorization': `Bearer ${this.keycloakService.getToken()}`
-        })
-      }
-    );
+  private getUploadHeaders(): HttpHeaders {
+    const token = this.keycloakService.getToken();
+    return new HttpHeaders(token ? { 'Authorization': `Bearer ${token}` } : {});
   }
 
   // Fix: Add method to get complete file URL

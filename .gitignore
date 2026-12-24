@@ -1,0 +1,17 @@
+# IDE / editor
+.idea/
+*.iml
+*.iws
+.vscode/
+
+# Dependencies & build output
+node_modules/
+dist/
+target/
+
+# Runtime data: files uploaded through the chat (may contain personal documents)
+backend/uploads/
+
+# OS
+.DS_Store
+Thumbs.db
